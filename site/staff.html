@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Công nợ Ocean City · Nhập liệu CSKH</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="nextgen.css"></head>
+<body class="workspace">
+<header class="mast"><div><div class="overline">OCEAN CITY</div><h1>Nhập liệu CSKH</h1></div></header>
+<main>
+<p class="boundary">Số liệu khai báo <b>không</b> phải tiền đã ghi nhận trên SAP. Tên CSKH chỉ là lựa chọn, không phải đăng nhập.
+Trang này chỉ thêm mới; cần sửa hoặc hủy, báo quản trị viên.</p>
+<section class="panel">
+<div class="filter"><label for="cskh">CSKH</label><select id="cskh"><option value="">— chọn —</option></select></div>
+<div class="filter"><label for="shopSearch">Tìm mã Shop</label><input id="shopSearch" autocomplete="off" placeholder="Gõ để lọc danh sách"></div>
+<div class="filter"><label for="shop">Shop</label><select id="shop"><option value="">— chọn CSKH trước —</option></select></div>
+</section>
+<div class="tabs" role="tablist"><button type="button" role="tab" id="tabPay" aria-selected="true" aria-controls="payForm">Khách báo đã thanh toán</button>
+<button type="button" role="tab" id="tabPlan" aria-selected="false" aria-controls="planForm">Kế hoạch thu</button></div>
+<form class="panel entry" id="payForm" data-fn="ng_ws_report_payment" data-date="p_reported_date">
+<label>Số tiền khách báo đã thanh toán (đồng)<input name="amount" inputmode="numeric" autocomplete="off" required></label>
+<label>Ngày khách báo thanh toán<input name="date" type="date" required></label><button type="submit">Gửi</button></form>
+<form class="panel entry" id="planForm" data-fn="ng_ws_create_plan" data-date="p_expected_date" hidden>
+<label>Số tiền dự kiến (đồng) — một đợt<input name="amount" inputmode="numeric" autocomplete="off" required></label>
+<label>Ngày dự kiến<input name="date" type="date" required></label><button type="submit">Lưu kế hoạch</button></form>
+<p id="msg" role="status"></p>
+<div id="dup" class="panel" hidden><p>Đây có phải một giao dịch <b>khác</b> không?</p><button type="button" id="dupYes">Đúng, ghi thêm</button>
+<button type="button" id="dupNo" class="quiet">Không, bỏ qua</button></div>
+</main>
+<script src="config.js"></script><script src="api.js"></script><script src="workspace.js"></script>
+</body></html>

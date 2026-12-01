@@ -1,0 +1,22 @@
+/* NextGen additions on top of the reused Legacy stylesheet (app.css) */
+[hidden]{display:none!important}
+.boundary{font-size:.9rem;opacity:.85;margin:.5rem 0}
+.layer-title{margin:1.6rem 0 .4rem;font-size:1.15rem;border-top:2px solid #cfdcd6;padding-top:.8rem}
+.preview-bar.actual{background:#0b6b4f}
+.metric-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:1300px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.state-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;margin:.6rem 0}
+.state{border:1px solid #dbe5e0;border-radius:10px;padding:.6rem}.state span,.state small{display:block}.state strong{font-size:1.5rem}
+.tag{font-size:.7rem;border:1px solid #b9893a;border-radius:6px;padding:0 .3rem}
+.workspace main{max-width:34rem;margin:0 auto;padding:0 1rem 2rem}
+.workspace label{display:block;margin:.6rem 0;font-weight:600}
+.workspace input,.workspace select{width:100%;max-width:none;box-sizing:border-box;font-size:16px;height:44px;padding:.5rem .6rem;margin-top:.25rem;border:1px solid #d8e2e1;border-radius:8px;background:#fff}
+.workspace button{font-size:15px;padding:.65rem 1rem;width:100%;margin-top:.5rem;border:1px solid #cfdcd6;border-radius:8px;background:#fff}
+.workspace button[type="submit"],.workspace #dupYes{background:#087f73;border-color:#087f73;color:#fff;font-weight:700}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.7rem}.tabs button[aria-selected="true"]{font-weight:700;background:#e6f3ee;border-color:#087f73}
+#msg{font-weight:600;color:#172f3b}p.muted{white-space:normal}
+/* the data date must stay visible on narrow screens */
+@media(max-width:1100px){.toolbar{flex-wrap:wrap}.toolbar .freshness{display:block;grid-column:1/-1;flex-basis:100%;margin-left:0;text-align:left}.toolbar .freshness span{display:inline;margin-left:8px}}
+/* The public view carries no per-shop cash column (V2 field set). */
+.public-view .shop-table th:nth-child(8), .public-view .shop-table td:nth-child(8) { display: none; }
