@@ -47,7 +47,7 @@
     const cell = v => `<td>${million(v)}</td>`;
     const body = CB_CLASSES.map(([c, label]) => `<tr><td>${label}</td>${cell(b[c + '_cash'])}${cell(b[c + '_offset'])}${cell(b[c + '_undet'])}${cell(b[c + '_cash'] + b[c + '_offset'] + b[c + '_undet'])}</tr>`).join('');
     const col = k => CB_CLASSES.reduce((v, [c]) => v + b[c + '_' + k], 0), all = col('cash') + col('offset') + col('undet');
-    return `<div class="scroll"><table><thead><tr><th>Loại nợ</th><th>Tiền thực thu</th><th>Cấn trừ</th><th>Chưa xác định phân bổ</th><th>Thu tính KPI</th></tr></thead><tbody>${body}`
+    return `<div class="scroll"><table><thead><tr><th>Loại nợ</th><th>Qua tiền thực thu</th><th>Qua cấn trừ</th><th>Chưa xác định kênh</th><th>Thu tính KPI</th></tr></thead><tbody>${body}`
       + `<tr><td><b>Cộng</b></td>${cell(col('cash'))}${cell(col('offset'))}${cell(col('undet'))}<td><b>${million(all)}</b></td></tr></tbody></table></div>`;
   }
   function breakdownPanel() {
@@ -55,17 +55,17 @@
     panel.hidden = !breakdown;
     if (!breakdown) return;
     const b = breakdownOf(visible), collected = totals.cash_sap + totals.offset_sap + b.net_negative_adj;
-    $('cbBody').innerHTML = `<p class="muted">Triệu đồng · theo bộ lọc hiện tại. Lấy từ kết quả MD của Kế toán; Shop vừa có tiền vừa có cấn trừ không được MD chia riêng nên để ở “chưa xác định”.</p>`
+    $('cbBody').innerHTML = `<p class="muted">Triệu đồng · theo bộ lọc hiện tại. Đây là phân loại của phần <b>Thu tính KPI</b> theo loại nợ và kênh thu (kết quả MD của Kế toán), không phải tổng tiền SAP: Shop vừa có tiền vừa có cấn trừ được MD gộp chung nên để ở “chưa xác định kênh”.</p>`
       + breakdownTable(b)
       + `<p class="muted">Đối chiếu: tiền SAP ${million(totals.cash_sap)} + cấn trừ SAP ${million(totals.offset_sap)} + điều chỉnh ròng âm ${million(b.net_negative_adj)} = tổng thu tiền và cấn trừ ${million(collected)}`
       + `; trừ phần vượt KPI ${million(b.over_kpi)} = thu tính KPI ${million(totals.result)}.`
-      + ` Chưa xác định: ${number(b.undetermined)} Shop. Tiền và cấn trừ SAP gồm cả các Shop đó và các Shop có số ròng âm.</p>`;
+      + ` Chưa xác định kênh: ${number(b.undetermined)} Shop. Tiền và cấn trừ SAP ở trên là tổng thực nhận, gồm cả Shop chưa xác định kênh, Shop có cấn trừ âm và phần điều chỉnh, nên không bằng các cột kênh trong bảng.</p>`;
   }
   function shopBreakdown(s) {
     const v = breakdown && breakdown.rows[s.row_id];
     if (!breakdown) return '';
     const b = Object.fromEntries(breakdown.fields.map((f, i) => [f, v ? v[i] : 0]));
-    return `<h3 class="src-head"><span class="src-tag sap">SAP</span> Phân loại thu nợ</h3>` + breakdownTable(b)
+    return `<h3 class="src-head"><span class="src-tag sap">SAP</span> Phân loại Thu tính KPI theo kênh</h3>` + breakdownTable(b)
       + (b.net_negative_adj ? `<p class="dialog-note">Điều chỉnh ròng âm: ${number(b.net_negative_adj)} đ (MD không tính số ròng âm vào tổng thu).</p>` : '');
   }
   function options(select, values, allText, current) {
