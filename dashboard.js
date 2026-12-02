@@ -28,8 +28,46 @@
   const FLAGS = { LATE_REPORT: 'khai báo muộn', REPEAT_CONFIRMED: 'ghi thêm dù trùng', LATE_SAME_AMOUNT_ON_SHOP: 'muộn, cùng số tiền', POSSIBLE_REPEAT: 'có thể trùng' };
   const pageSize = window.matchMedia('(max-width:760px)').matches ? 10 : 25;
   let actionQueue = null, hidden = new Set();  // metrics this view does not carry (the public view follows the V2 field set)
+  let breakdown = null;  // collection breakdown from the Accountant's MD results; present for signed-in viewers only
   let data, shops = [], visible = [], grouped = [], totals = {}, page = 0, planPage = 0, sortKey = 'result', sortAsc = false, shopSortKey = 'kpi', shopSortAsc = false;
 
+  // Collection breakdown (read-only view of what the MD already computed): cash / offset / undetermined for each debt class
+  const CB_CLASSES = [['ps', 'Nợ phát sinh'], ['old', 'Nợ cũ'], ['dv', 'Nợ dềnh']];
+  function breakdownOf(rows) {
+    const fields = breakdown.fields, sums = Object.fromEntries(fields.map(f => [f, 0])); let undetermined = 0;
+    rows.forEach(s => {
+      const v = breakdown.rows[s.row_id];
+      if (!v) return;
+      fields.forEach((f, i) => { sums[f] += v[i]; });
+      if (CB_CLASSES.some(([c]) => v[fields.indexOf(c + '_undet')] > 0)) undetermined++;
+    });
+    return { ...sums, undetermined };
+  }
+  function breakdownTable(b) {
+    const cell = v => `<td>${million(v)}</td>`;
+    const body = CB_CLASSES.map(([c, label]) => `<tr><td>${label}</td>${cell(b[c + '_cash'])}${cell(b[c + '_offset'])}${cell(b[c + '_undet'])}${cell(b[c + '_cash'] + b[c + '_offset'] + b[c + '_undet'])}</tr>`).join('');
+    const col = k => CB_CLASSES.reduce((v, [c]) => v + b[c + '_' + k], 0), all = col('cash') + col('offset') + col('undet');
+    return `<div class="scroll"><table><thead><tr><th>Loại nợ</th><th>Tiền thực thu</th><th>Cấn trừ</th><th>Chưa xác định phân bổ</th><th>Thu tính KPI</th></tr></thead><tbody>${body}`
+      + `<tr><td><b>Cộng</b></td>${cell(col('cash'))}${cell(col('offset'))}${cell(col('undet'))}<td><b>${million(all)}</b></td></tr></tbody></table></div>`;
+  }
+  function breakdownPanel() {
+    const panel = $('cbPanel');
+    panel.hidden = !breakdown;
+    if (!breakdown) return;
+    const b = breakdownOf(visible), collected = totals.cash_sap + totals.offset_sap + b.net_negative_adj;
+    $('cbBody').innerHTML = `<p class="muted">Triệu đồng · theo bộ lọc hiện tại. Lấy từ kết quả MD của Kế toán; Shop vừa có tiền vừa có cấn trừ không được MD chia riêng nên để ở “chưa xác định”.</p>`
+      + breakdownTable(b)
+      + `<p class="muted">Đối chiếu: tiền SAP ${million(totals.cash_sap)} + cấn trừ SAP ${million(totals.offset_sap)} + điều chỉnh ròng âm ${million(b.net_negative_adj)} = tổng thu tiền và cấn trừ ${million(collected)}`
+      + `; trừ phần vượt KPI ${million(b.over_kpi)} = thu tính KPI ${million(totals.result)}.`
+      + ` Chưa xác định: ${number(b.undetermined)} Shop. Tiền và cấn trừ SAP gồm cả các Shop đó và các Shop có số ròng âm.</p>`;
+  }
+  function shopBreakdown(s) {
+    const v = breakdown && breakdown.rows[s.row_id];
+    if (!breakdown) return '';
+    const b = Object.fromEntries(breakdown.fields.map((f, i) => [f, v ? v[i] : 0]));
+    return `<h3 class="src-head"><span class="src-tag sap">SAP</span> Phân loại thu nợ</h3>` + breakdownTable(b)
+      + (b.net_negative_adj ? `<p class="dialog-note">Điều chỉnh ròng âm: ${number(b.net_negative_adj)} đ (MD không tính số ròng âm vào tổng thu).</p>` : '');
+  }
   function options(select, values, allText, current) {
     select.replaceChildren(new Option(allText, ''), ...values.map(v => new Option(v, v)));
     select.value = values.includes(current) ? current : '';
@@ -291,6 +329,7 @@
     const who = [s.cbld, s.cskh].filter(Boolean).map(esc).join(' · '), held = s.quarantined ? '<b>đang cách ly</b>' : '';
     $('dialogBody').innerHTML = (who || held ? `<p class="owner-line">${[who, held].filter(Boolean).join(' · ')}</p>` : '') + (s.cskh ? ENTRY_HTML(s) : '')
       + `<h3 class="src-head"><span class="src-tag sap">SAP</span> Số liệu kế toán</h3><div class="dialog-grid">${cells.map(([l, v]) => `<div>${l}<strong>${number(v)}</strong></div>`).join('')}</div>${hidden.has('overdue') ? '' : '<p class="dialog-note">* Dư nợ theo sheet tuổi nợ có sẵn trong MD, không được làm mới trong chu kỳ này.</p>'}<div id="dialogLists"></div>`;
+    $('dialogBody').insertAdjacentHTML('beforeend', shopBreakdown(s));
     drawLists(s); wireEntry(s);
     $('shopDialog').showModal();
   }
@@ -332,6 +371,7 @@
     const missing = visible.filter(s => s.ps_debt === null || s.ps_collected === null).length;
     $('psAmountMetric').textContent = `${million(totals.ps_collected)} / ${million(totals.ps_debt)} triệu` + (missing ? ` · thiếu số ở ${missing} dòng` : '');
     $('scopeSummary').textContent = `Phạm vi: ${number(shopCount(visible))} dòng Shop · ${unique(visible.map(s => s.cbld)).length} CBLĐ` + ` · ${grouped.length} CSKH`;
+    breakdownPanel();
     dailyChart(); dailyPlan(); leaders();
     directorBoard(); psChart(); staffTable(); shopTable(); paymentLayer(); planLayer();
   }
@@ -408,6 +448,8 @@
     hidden = new Set(METRICS.concat('in_term', 'overdue').filter(k => source.length && !source.some(s => k in s)));
     shops = source.map((s, i) => ({ ...s, row_key: i, cbld: s.cbld || '', cskh: s.cskh || '',
       ...Object.fromEntries(METRICS.map(k => [k, s[k] === null || s[k] === undefined ? null : Number(s[k])])) }));
+    const cb = data.accounting.meta && data.accounting.meta.collection_breakdown;
+    breakdown = cb && cb.version && Object.values(cb.checks || {}).length && Object.values(cb.checks).every(Boolean) ? cb : null;  // unreconciled: not shown
     if (hidden.has('cash_sap')) {
       document.body.classList.add('public-view');
       ['cashMetric', 'offsetMetric'].forEach(id => { $(id).closest('article').hidden = true; });
