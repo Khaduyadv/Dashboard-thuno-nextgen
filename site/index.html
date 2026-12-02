@@ -3,18 +3,18 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
-<title>Công nợ Ocean City · Quản trị thu nợ</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="nextgen.css"></head>
+<title>Công nợ Ocean City · Quản trị thu nợ</title><link rel="stylesheet" href="app.css?v=cp019"><link rel="stylesheet" href="nextgen.css?v=cp019"></head>
 <body>
 <div class="preview-bar" id="channelBar">ĐANG TẢI</div>
-<header class="mast"><div><div class="overline">OCEAN CITY</div><h1>Quản trị thu nợ</h1></div><div class="header-right"><span class="status"><i></i><span id="statusText">—</span></span><button class="quiet" id="infoButton" type="button">Thông tin & ngoại lệ ↗</button></div></header>
+<header class="mast"><div><div class="overline">OCEAN CITY</div><h1>Quản trị thu nợ</h1></div><div class="header-right"><span class="status"><i></i><span id="statusText">—</span></span><button class="quiet" id="infoButton" type="button">Lưu ý về số liệu ↗</button></div></header>
 <main>
 <p id="loadError" class="boundary" role="alert" hidden></p>
 <button id="newData" class="quiet" type="button" hidden>Có số liệu mới — bấm để tải lại</button>
 <div id="content" hidden>
 <section class="toolbar" aria-label="Bộ lọc toàn Dashboard"><div class="filter"><label for="leaderFilter">CBLĐ</label><select id="leaderFilter"></select></div><div class="filter" id="staffFilterBox"><label for="staffFilter">CSKH</label><select id="staffFilter"></select></div><button id="resetButton" class="quiet" type="button">Đặt lại</button><div class="freshness">Dữ liệu SAP đến <b id="asOf">—</b><span id="periodText"></span></div></section>
-<h2 class="layer-title" id="layerAccounting">1 · Số liệu SAP/MD (kế toán)</h2>
+<h2 class="layer-title" id="layerAccounting">1 · Số liệu kế toán (SAP)</h2>
 <section class="metric-grid" aria-label="Kết quả trong phạm vi đã chọn">
-<article class="metric"><span>Thu tính KPI</span><strong id="resultMetric"></strong><small>Triệu đồng · gồm cả bù trừ, theo công thức Excel</small></article>
+<article class="metric"><span>Thu tính KPI</span><strong id="resultMetric"></strong><small>Triệu đồng · gồm cả bù trừ</small></article>
 <article class="metric"><span>KPI tháng</span><strong id="kpiMetric"></strong><small>Triệu đồng · cùng phạm vi Shop</small></article>
 <article class="metric highlight"><span>Hoàn thành KPI</span><strong id="rateMetric"></strong><div class="progress-track"><i id="completionBar"></i></div><small id="rateContext"></small></article>
 <article class="metric"><span>Thu nợ phát sinh</span><strong id="psRateMetric"></strong><div class="progress-track"><i id="psCompletionBar"></i></div><small id="psAmountMetric"></small></article>
@@ -41,16 +41,16 @@
 <section class="panel shop-panel" id="shops"><div class="section-heading"><div><h2>Chi tiết Shop</h2><p id="shopScope"></p><button class="quiet action-queue-clear" id="clearActionQueue" type="button" hidden>Bỏ nhóm ưu tiên, xem đủ Shop</button></div><label class="search"><span class="sr-only">Tìm mã Shop</span><input id="shopSearch" placeholder="Tìm mã Shop…" autocomplete="off"></label></div><div class="scroll"><table class="shop-table"><thead><tr><th>Shop</th><th>CBLĐ / CSKH</th><th><button type="button" data-shop-sort="kpi">KPI tháng</button></th><th><button type="button" data-shop-sort="result">Thu tính KPI</button></th><th><button type="button" data-shop-sort="rate">% KPI</button></th><th><button type="button" data-shop-sort="ps_debt">Nợ PS</button></th><th><button type="button" data-shop-sort="ps_collected">Thu PS</button></th><th><button type="button" data-shop-sort="cash_sap">Tiền thực thu</button></th><th><button type="button" data-shop-sort="remaining">Còn phải thu KPI</button></th></tr></thead><tbody id="shopRows"></tbody></table></div><div class="pagination"><span id="paginationInfo"></span><div><button id="prevPage" class="quiet" type="button">← Trước</button><button id="nextPage" class="quiet" type="button">Sau →</button></div></div></section>
 <div id="staffLayers">
 <h2 class="layer-title" id="layerPayments">2 · Khách báo đã thanh toán và đối chiếu</h2>
-<p class="boundary">CSKH khai báo — <b>không</b> cộng vào số kế toán, không giảm công nợ. “Đã xác nhận” chỉ do quản trị viên chỉ rõ chứng từ SAP.</p>
+<p class="boundary">Do CSKH khai báo — <b>không</b> cộng vào số kế toán SAP, không giảm công nợ. “Đã xác nhận” chỉ khi quản trị viên chỉ rõ chứng từ SAP.</p>
 <section class="panel"><p id="paymentScope" class="muted"></p><div id="paymentStates" class="state-grid"></div><div class="scroll"><table><thead><tr><th>Shop</th><th>CSKH (khi khai báo)</th><th>Ngày khách báo</th><th>Số tiền khai báo</th><th>Đối chiếu</th><th>Đã xác nhận</th><th>Cờ</th></tr></thead><tbody id="paymentRows"></tbody></table></div></section>
 <h2 class="layer-title" id="layerPlans">3 · Kế hoạch thu của CSKH</h2>
-<p class="boundary">Kế hoạch — không phải số đã thu.</p>
+<p class="boundary">Kế hoạch do CSKH lập — chưa phải số đã thu.</p>
 <section class="panel"><p id="planScope" class="muted"></p><div class="scroll"><table><thead><tr><th>Ngày dự kiến</th><th>Shop</th><th>CSKH (khi lập)</th><th>Số tiền dự kiến</th></tr></thead><tbody id="planRows"></tbody></table></div><div class="pagination"><span id="planInfo"></span><div><button id="planPrev" class="quiet" type="button">← Trước</button><button id="planNext" class="quiet" type="button">Sau →</button></div></div></section>
 </div>
-<details class="panel evidence" id="evidence"><summary>Thông tin nguồn & ngoại lệ <span>Chỉ mở khi cần tra cứu</span></summary><div class="evidence-body"><ul id="evidenceList"></ul><pre id="technicalEvidence"></pre></div></details>
+<details class="panel evidence" id="evidence"><summary>Lưu ý về số liệu <span>Bấm để xem</span></summary><div class="evidence-body"><ul id="evidenceList"></ul></div></details>
 </div>
 <footer>Ocean City · Công nợ</footer>
 </main>
 <dialog id="shopDialog"><div class="dialog-heading"><div><span class="overline">CHI TIẾT SHOP</span><h2 id="dialogTitle"></h2></div><button id="closeDialog" class="quiet" type="button" aria-label="Đóng chi tiết Shop">Đóng ×</button></div><div id="dialogBody"></div></dialog>
-<script src="config.js"></script><script src="api.js"></script><script src="dashboard.js"></script>
+<script src="config.js?v=cp019"></script><script src="api.js?v=cp019"></script><script src="entry.js?v=cp019"></script><script src="dashboard.js?v=cp019"></script>
 </body></html>

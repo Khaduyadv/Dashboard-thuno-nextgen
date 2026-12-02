@@ -30,3 +30,23 @@
 @media(max-width:420px){.deep-grid{grid-template-columns:1fr}}
 .deep-ask{font-weight:600;margin:.5rem 0}
 .back-link{display:inline-block;margin-top:.6rem;color:#087f73;font-weight:700;text-decoration:none;padding:.4rem 0}
+
+/* CP-019: inline entry in the Shop detail, shared with the stand-alone page */
+.entry-box label{display:block;margin:.6rem 0;font-weight:600}
+.entry-box input{width:100%;max-width:none;box-sizing:border-box;font-size:16px;height:44px;padding:.5rem .6rem;margin-top:.25rem;border:1px solid #d8e2e1;border-radius:8px;background:#fff}
+.entry-box button{font-size:15px;padding:.65rem 1rem;width:100%;margin-top:.5rem;border:1px solid #cfdcd6;border-radius:8px;background:#fff;cursor:pointer}
+.entry-box button[type="submit"],.entry-box #dupYes,.deep-actions #entYes,.deep-actions #deepYes{background:#087f73;border-color:#087f73;color:#fff;font-weight:700}
+.entry-box .tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.2rem 0 .7rem}.entry-box .tabs button{margin-top:0}.entry-box .tabs button[aria-selected="true"]{font-weight:700;background:#e6f3ee;border-color:#087f73}
+.entry-box .panel.entry{padding:.2rem .9rem .9rem;margin:0}
+.entry-box #msg{font-weight:600;color:#172f3b;min-height:1.2em;margin:.6rem 0 0}
+.entry-box .chips{display:flex;gap:.5rem;margin:.1rem 0 .3rem}.entry-box .chips .chip{width:auto;margin:0;padding:.35rem .8rem;font-size:13px;border-radius:999px}
+.inline-entry{margin:.4rem 0 .8rem}.inline-entry .deep{margin-top:.6rem}.inline-entry .deep-actions button{width:100%;margin-top:.4rem;padding:.65rem 1rem;border:1px solid #cfdcd6;border-radius:8px;background:#fff;font-size:15px;cursor:pointer}
+.inline-entry .deep-actions #entYes{background:#087f73;border-color:#087f73;color:#fff;font-weight:700}
+.inline-entry #entryHost{margin-top:.6rem}
+.owner-line{margin:.2rem 0 .4rem;font-weight:600}
+.src-head{display:flex;align-items:center;gap:.5rem;margin:1.1rem 0 .3rem}
+.src-tag{font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:.1rem .45rem;border-radius:6px;border:1px solid}
+.src-tag.sap{color:#087f73;border-color:#087f73;background:#e6f3ee}.src-tag.cskh{color:#8a5a00;border-color:#b9893a;background:#fbf1dc}
+.src-note{font-size:.82rem;margin:0 0 .3rem}.plain-list{padding-left:1.1rem;margin:.2rem 0}
+#shopDialog{max-width:min(46rem,calc(100vw - 1rem))}
+@media(max-width:760px){#shopDialog{width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem)}}

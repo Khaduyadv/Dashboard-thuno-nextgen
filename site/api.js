@@ -25,3 +25,5 @@ window.NG_MESSAGES = Object.freeze({
   IDEMPOTENCY_KEY_REUSED: 'Mã yêu cầu đã dùng cho nội dung khác.', REQUEST_ID_REQUIRED: 'Trang đã cũ, vui lòng tải lại.',
   SERVER_BUSY: 'Hệ thống đang bận, bấm gửi lại (không bị ghi trùng).'
 });
+// A code the person cannot act on is never shown; it falls back to a plain sentence.
+window.ngExplain = code => window.NG_MESSAGES[code] || 'Chưa ghi nhận được. Vui lòng thử lại hoặc báo quản trị viên.';

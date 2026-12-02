@@ -15,13 +15,16 @@
     return [k, known.length ? known.reduce((v, s) => v + Number(s[k]), 0) : null];
   }));
   const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
-  const NONE = '(chưa phân công)';
   const STATES = [['UNRECONCILED', 'Chưa đối chiếu'], ['CANDIDATE', 'Có ứng viên, chưa xác nhận'], ['MATCHED', 'Đã xác nhận'], ['PARTIAL', 'Xác nhận một phần'], ['CONFLICT', 'Mâu thuẫn, cần xử lý']];
-  // check codes recorded by admission, in the words a reader needs; an unknown code is shown as it is
-  const REASONS = { g01_closed: 'cổng nền tảng MD (G01) chưa đóng', export_parameters_confirmed: 'chưa xác nhận tham số xuất SAP',
+  // check codes recorded by admission, in the words a reader needs; a code without words here is never shown raw
+  const REASONS = { g01_closed: 'cổng nền tảng MD chưa đóng', export_parameters_confirmed: 'chưa xác nhận tham số xuất SAP',
     REPOSTED_DOCUMENTS_ACKNOWLEDGED: 'chưa xác nhận chứng từ hạch toán lại', NO_CUSTOMER_CODE_CHANGE: 'có Shop đổi mã khách hàng chờ Kế toán xác nhận',
     NO_UNEXPLAINED_WITHDRAWAL: 'có chứng từ bị rút chưa giải thích', IN_SCOPE_RECEIPTS_MATCH_MD_SHOP_KEYS: 'có khoản thu trong phạm vi chưa khớp mã Shop trong MD',
-    EXPORT_CROSS_CHECK: 'đối chiếu MD với SAP Export chưa đạt', UNRESOLVED_MATERIAL_DIFFERENCE: 'còn chênh lệch trọng yếu giữa MD và SAP Export' };
+    EXPORT_CROSS_CHECK: 'đối chiếu MD với dữ liệu SAP chưa đạt', UNRESOLVED_MATERIAL_DIFFERENCE: 'còn chênh lệch trọng yếu giữa MD và dữ liệu SAP',
+    ACCEPTED_SOURCE_EXCEPTIONS: 'còn ngoại lệ nguồn dữ liệu chưa được Kế toán xác minh' };
+  const OTHER_REASON = 'còn điều kiện kiểm soát chưa đạt';
+  const reasonText = codes => [...new Set(codes.map(c => REASONS[c] || OTHER_REASON))].join('; ');
+  const plainNote = t => String(t).replace(/\s*\([A-Z]{2,}[A-Z0-9_]{2,}\)/g, '');  // a system code in brackets means nothing to the reader
   const FLAGS = { LATE_REPORT: 'khai báo muộn', REPEAT_CONFIRMED: 'ghi thêm dù trùng', LATE_SAME_AMOUNT_ON_SHOP: 'muộn, cùng số tiền', POSSIBLE_REPEAT: 'có thể trùng' };
   const pageSize = window.matchMedia('(max-width:760px)').matches ? 10 : 25;
   let actionQueue = null, hidden = new Set();  // metrics this view does not carry (the public view follows the V2 field set)
@@ -33,7 +36,7 @@
   }
   function filtered(items) {
     const leader = $('leaderFilter').value, staff = $('staffFilter').value;
-    return items.filter(s => (!leader || (s.cbld || NONE) === leader) && (!staff || (s.cskh || NONE) === staff));
+    return items.filter(s => (!leader || s.cbld === leader) && (!staff || s.cskh === staff));
   }
   function staffOptions() {
     const leader = $('leaderFilter').value;
@@ -94,10 +97,10 @@
   const shortName = name => (data.accounting.meta.display_aliases || {})[name] || String(name).trim().split(/\s+/).slice(-2).join(' ');
   function directionPlans(rows) {
     const { days, elapsed } = period(), ratio = elapsed > 0 ? elapsed / days : null;
-    return group(rows.filter(s => s.cbld !== NONE), 'cbld').map(g => {
+    return group(rows.filter(s => s.cbld), 'cbld').map(g => {
       const zero = g.rows.filter(s => !s.quarantined && s.kpi > 0 && s.result === 0)
         .sort((a, b) => b.kpi - a.kpi || a.shop_id.localeCompare(b.shop_id, 'vi'));
-      const staff = group(g.rows.filter(s => s.cskh !== NONE), 'cskh')
+      const staff = group(g.rows.filter(s => s.cskh), 'cskh')
         .map(s => ({ ...s, timeGap: ratio === null || s.ps_debt === null ? null : Math.max(0, s.ps_debt * ratio - (s.ps_collected || 0)) }));
       const psFocus = staff.filter(s => s.ps_debt > 0 && s.timeGap > 0).sort((a, b) => b.timeGap - a.timeGap)[0] || null;
       const good = staff.filter(s => s.psrate !== null && ratio !== null && s.psrate >= ratio * 100).sort((a, b) => b.psrate - a.psrate)[0] || null;
@@ -106,17 +109,17 @@
   }
   function directorBoard() {
     const leader = $('leaderFilter').value, staff = $('staffFilter').value, host = $('directorActionBoard');
-    $('directionScope').textContent = `${leader && leader !== NONE ? shortName(leader) : 'Toàn bộ CBLĐ'}${staff && staff !== NONE ? ' · ' + shortName(staff) : ''} · Số liệu ${data.accounting.channel === 'ACTUAL' ? '' : 'tạm tính '}ngày ${dmy(data.accounting.data_as_of)}`;
+    $('directionScope').textContent = `${leader ? shortName(leader) : 'Toàn bộ CBLĐ'}${staff ? ' · ' + shortName(staff) : ''} · Số liệu ${data.accounting.channel === 'ACTUAL' ? '' : 'tạm tính '}ngày ${dmy(data.accounting.data_as_of)}`;
     const held = visible.filter(s => s.quarantined).length;
     $('directionExcluded').textContent = held ? `${held} Shop đang cách ly không được đưa vào danh sách ưu tiên.` : '';
     const plans = directionPlans(visible);
     host.replaceChildren(...plans.map((g, index) => {
       const card = document.createElement('article'); card.className = 'director-action-card'; card.dataset.leader = g.cbld;
       const lead = shortName(g.cbld), first = g.zero.slice(0, 2), focus = g.psFocus;
-      const owners = unique(first.map(s => s.cskh === NONE ? NONE : shortName(s.cskh))).join(', ');
+      const owners = unique(first.map(s => s.cskh ? shortName(s.cskh) : '')).join(', ');
       const links = first.map((s, i) => `<button type="button" class="name-button" data-action-shop="${i}">${esc(s.shop_id)} ↗</button>`).join(' và ');
       const firstAction = first.length
-        ? `Ưu tiên ${links}: KPI ${million(first.reduce((v, s) => v + s.kpi, 0))} triệu, chưa ghi nhận thu. <b>${esc(lead)}</b> cùng <b>${esc(owners)}</b> làm rõ nguyên nhân, chốt cách xử lý từng Shop.`
+        ? `Ưu tiên ${links}: KPI ${million(first.reduce((v, s) => v + s.kpi, 0))} triệu, chưa ghi nhận thu. <b>${esc(lead)}</b>${owners ? ` cùng <b>${esc(owners)}</b>` : ''} làm rõ nguyên nhân, chốt cách xử lý từng Shop.`
         : `<b>${esc(lead)}</b> rà phần KPI chưa đạt, chốt việc cần làm với người đang phụ trách từng Shop.`;
       const focusText = focus ? `<li>Tập trung nhóm của <b>${esc(shortName(focus.cskh))}</b>: Thu PS ${rateText(focus.psrate)}. Chốt hồ sơ đủ điều kiện thu; <b>${esc(lead)}</b> trực tiếp tháo gỡ các khoản còn vướng.</li>`
         : '<li>Giữ nhịp thu PS; chốt người theo dõi và hạn xử lý cho từng hồ sơ còn vướng.</li>';
@@ -158,7 +161,7 @@
     marker.style.top = (first.top - box.top - 4) + 'px'; marker.style.height = (last.bottom - first.top + 8) + 'px';
   }
   function leaders() {
-    $('leaderCards').replaceChildren(...group(visible, 'cbld').sort(byValue('result', false)).map(g => {
+    $('leaderCards').replaceChildren(...group(visible.filter(s => s.cbld), 'cbld').sort(byValue('result', false)).map(g => {
       const card = document.createElement('button'); card.type = 'button'; card.className = 'leader-card';
       card.innerHTML = `<div class="leader-name">${esc(g.cbld)}</div><div class="leader-rates"><span>KPI tổng <b>${rateText(g.rate)}</b></span><span>Thu nợ PS <b>${rateText(g.psrate)}</b></span></div><div class="leader-metrics"><span>Thu tính KPI · triệu<b>${million(g.result)}</b></span><span>KPI · triệu<b>${million(g.kpi)}</b></span></div><div class="leader-foot">${g.count} Shop</div>`;
       card.addEventListener('click', () => { actionQueue = null; $('leaderFilter').value = g.cbld; staffOptions(); $('staffFilter').value = ''; page = planPage = 0; render(); });
@@ -193,10 +196,9 @@
     $('paginationInfo').textContent = rows.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, rows.length)} / ${rows.length}` : '0 Shop';
     $('prevPage').disabled = page === 0; $('nextPage').disabled = (page + 1) * pageSize >= rows.length;
   }
-  // Link to the staff entry page for this Shop. Only the Shop code and the current view travel in the address; who may
+  // Fallback: the stand-alone entry page for this Shop. Only the Shop code and the current view travel in the address; who may
   // enter for the Shop is decided by the server when the entry is saved, never by this address.
   function staffLink(s) {
-    if (s.cskh === NONE) return '<p class="muted action-hint">Shop chưa có CSKH phụ trách nên chưa nhập được từ đây.</p>';
     const q = new URLSearchParams({ shop: s.shop_id, from: 'dashboard' });
     const leader = $('leaderFilter').value, staff = $('staffFilter').value, term = $('shopSearch').value.trim();
     if (leader) q.set('l', leader);
@@ -204,7 +206,7 @@
     if (term) q.set('q', term);
     if (shopSortKey !== 'kpi' || shopSortAsc) { q.set('k', shopSortKey); if (shopSortAsc) q.set('a', '1'); }
     if (page) q.set('pg', String(page));
-    return `<a class="action-link" id="staffInputLink" href="staff.html?${esc(q.toString())}">Nhập kế hoạch / Thanh toán</a>`;
+    return `<a class="back-link" id="staffInputLink" href="staff.html?${esc(q.toString())}">Mở trang nhập riêng</a>`;
   }
   // Coming back from the entry page: same filters, same page, and the same Shop open.
   function restoreView() {
@@ -221,15 +223,75 @@
     if (row) showShop(row);
     history.replaceState(null, '', location.pathname);  // a reload does not reopen the Shop
   }
+  // ---- entry inside the Shop detail: same form and same server functions as the stand-alone page (entry.js)
+  let dialogShop = null, saved = [];  // saved: entries made in this view that the public layers may not carry yet
+  const ENTRY_HTML = s => `<section class="inline-entry" id="inlineEntry"><button type="button" class="action-link" id="entryOpen">Nhập kế hoạch / Thanh toán</button>
+<div class="deep" id="entryConfirm" hidden aria-live="polite"><dl class="deep-grid"><div><dt>CBLĐ</dt><dd id="entCbld">—</dd></div><div><dt>CSKH phụ trách</dt><dd id="entCskh">—</dd></div></dl>
+<p class="deep-ask" id="entAsk"></p><div class="deep-actions"><button type="button" id="entYes" hidden>Đúng, tôi là người này</button><button type="button" id="entNo" class="quiet" hidden>Không phải tôi</button></div></div>
+<div id="entryHost" hidden></div>${staffLink(s)}</section>`;
+  function wireEntry(s) {
+    const open = $('entryOpen'); if (!open) return;
+    const ask = text => { if (dialogShop === s) $('entAsk').textContent = text; };
+    open.addEventListener('click', async () => {
+      open.hidden = true; $('entryConfirm').hidden = false; $('entCskh').textContent = '—'; $('entCbld').textContent = '—'; ask('Đang kiểm tra phân công hiện hành…');
+      const found = await window.NgEntry.findOwner(s.shop_id, s.cskh);
+      if (dialogShop !== s) return;  // the detail was closed or another Shop opened meanwhile
+      if (!found || found.error) {
+        ask(found && found.error ? (found.error === 'UNREACHABLE' ? 'Chưa kết nối được. Vui lòng thử lại.' : window.ngExplain(found.error))
+          : 'Không tìm thấy Shop này trong phân công hiện hành. Hãy dùng trang nhập riêng bên dưới.');
+        open.hidden = false; return;
+      }
+      $('entCskh').textContent = found.cskh; $('entCbld').textContent = s.cbld && found.cskh === s.cskh ? s.cbld : '—';  // the Dashboard copy may be older than the assignment
+      ask('Xác nhận bạn là người nhập cho Shop này:'); $('entYes').textContent = 'Đúng, tôi là ' + found.cskh; $('entYes').hidden = false; $('entNo').hidden = false;
+      $('entNo').onclick = () => { $('entYes').hidden = true; $('entNo').hidden = true; open.hidden = false; $('entryConfirm').hidden = true; };
+      $('entYes').onclick = () => {
+        $('entYes').hidden = true; $('entNo').hidden = true; $('entryConfirm').querySelector('.deep-grid').hidden = true; ask('Người nhập: ' + found.cskh);
+        const host = $('entryHost'), form = window.NgEntry.mount(host, { getOwner: () => ({ cskh: found.cskh, shop: s.shop_id }), onSaved: info => afterSave(s, info) });
+        host.hidden = false; form.focus(); host.scrollIntoView({ block: 'nearest' });
+      };
+    });
+  }
+  // layers the server carries after a staff entry: only these two travel, the accounting snapshot stays as it is
+  async function refreshStaff() {
+    try {
+      const res = await load();
+      if (res.error || !res.payments || !res.plans) return false;
+      data.payments = res.payments; data.plans = { ...res.plans, items: window.ngTable(res.plans.items) };
+      [data.payments, data.plans].forEach(layer => (layer?.items || []).forEach(i => { if (i.cskh) i.cskh = String(i.cskh).replace(/^CSKH:/, ''); }));
+      return true;
+    } catch { return false; }
+  }
+  async function afterSave(s, info) {
+    if (info.already) return;
+    saved.push({ ...info, shop: s.shop_id }); drawLists(s);
+    if (!await refreshStaff()) return;
+    // an entry leaves "just saved" only once the refreshed layers really carry it (payments: only when the view lists them)
+    const has = x => x.kind === 'plan' ? data.plans.items.some(p => p.shop_id === x.shop && p.expected_date === x.iso && Number(p.amount) === Number(x.amount))
+      : (data.payments.items || []).some(p => p.shop_id === x.shop && p.reported_date === x.iso && Number(p.amount) === Number(x.amount));
+    saved = saved.filter(x => !has(x));
+    paymentLayer(); planLayer(); drawLists(s);
+  }
+  function drawLists(s) {
+    const host = $('dialogLists'); if (!host || dialogShop !== s) return;
+    const mine = saved.filter(x => x.shop === s.shop_id), line = (iso, amount, extra) => `<li>${dmy(iso)} · <b>${number(amount)} đ</b>${extra || ''}</li>`;
+    const pays = (data.payments.items || []).filter(p => p.shop_id === s.shop_id).map(p => line(p.reported_date, p.amount, ' · ' + esc(stateName(p.state)))),
+      newPays = mine.filter(x => x.kind === 'payment').map(x => line(x.iso, x.amount, ' · vừa ghi nhận')),
+      plans = data.plans.items.filter(p => p.shop_id === s.shop_id).map(p => line(p.expected_date, p.amount)),
+      newPlans = mine.filter(x => x.kind === 'plan').map(x => line(x.iso, x.amount, ' · vừa ghi nhận'));
+    const list = (rows, empty) => rows.length ? '<ul class="plain-list">' + rows.join('') + '</ul>' : `<p class="muted">${empty}</p>`;
+    host.innerHTML = `<h3 class="src-head"><span class="src-tag cskh">CSKH</span> Khách báo đã thanh toán</h3><p class="muted src-note">Do CSKH khai báo, chưa phải tiền thu trên SAP.</p>`
+      + (!data.payments.items ? `<p class="muted">${TOTALS_ONLY}</p>${newPays.length ? list(newPays) : ''}` : list(newPays.concat(pays), 'Chưa có khai báo.'))
+      + `<h3 class="src-head"><span class="src-tag cskh">CSKH</span> Kế hoạch thu</h3><p class="muted src-note">Kế hoạch dự kiến, chưa phải tiền đã thu.</p>` + list(newPlans.concat(plans), 'Chưa có kế hoạch.');
+  }
   function showShop(s) {
-    $('dialogTitle').textContent = s.shop_id;
+    $('dialogTitle').textContent = s.shop_id; dialogShop = s; saved = [];
     const cells = [['kpi', 'KPI tháng'], ['result', 'Thu tính KPI (gồm bù trừ)'], ['ps_debt', 'Nợ phát sinh'], ['ps_collected', 'Thu nợ phát sinh'],
       ['cash_sap', 'Tiền thực thu SAP'], ['offset_sap', 'Bù trừ SAP'], ['remaining', 'Còn phải thu KPI'], ['in_term', 'Dư nợ SAP trong hạn *'], ['overdue', 'Dư nợ SAP quá hạn *']]
       .filter(([k]) => !hidden.has(k)).map(([k, label]) => [label, s[k]]);
-    const pays = (data.payments.items || []).filter(p => p.shop_id === s.shop_id), plans = data.plans.items.filter(p => p.shop_id === s.shop_id);
-    $('dialogBody').innerHTML = `<p>${esc(s.cbld)} · ${esc(s.cskh)}${s.quarantined ? ' · <b>đang cách ly</b>' : ''}</p>${staffLink(s)}<h3>Số liệu SAP/MD</h3><div class="dialog-grid">${cells.map(([l, v]) => `<div>${l}<strong>${number(v)}</strong></div>`).join('')}</div>${hidden.has('overdue') ? '' : '<p class="dialog-note">* Dư nợ theo sheet tuổi nợ có sẵn trong MD, không được làm mới trong chu kỳ này.</p>'}`
-      + `<h3>Khách báo đã thanh toán (theo mã Shop)</h3>${!data.payments.items ? `<p class="muted">${TOTALS_ONLY}</p>` : pays.length ? '<ul>' + pays.map(p => `<li>${dmy(p.reported_date)} · ${number(p.amount)} · ${esc(stateName(p.state))}</li>`).join('') + '</ul>' : '<p class="muted">Chưa có khai báo.</p>'}`
-      + `<h3>Kế hoạch thu (theo mã Shop)</h3>${plans.length ? '<ul>' + plans.map(p => `<li>${dmy(p.expected_date)} · ${number(p.amount)}</li>`).join('') + '</ul>' : '<p class="muted">Chưa có kế hoạch.</p>'}`;
+    const who = [s.cbld, s.cskh].filter(Boolean).map(esc).join(' · '), held = s.quarantined ? '<b>đang cách ly</b>' : '';
+    $('dialogBody').innerHTML = (who || held ? `<p class="owner-line">${[who, held].filter(Boolean).join(' · ')}</p>` : '') + (s.cskh ? ENTRY_HTML(s) : '')
+      + `<h3 class="src-head"><span class="src-tag sap">SAP</span> Số liệu kế toán</h3><div class="dialog-grid">${cells.map(([l, v]) => `<div>${l}<strong>${number(v)}</strong></div>`).join('')}</div>${hidden.has('overdue') ? '' : '<p class="dialog-note">* Dư nợ theo sheet tuổi nợ có sẵn trong MD, không được làm mới trong chu kỳ này.</p>'}<div id="dialogLists"></div>`;
+    drawLists(s); wireEntry(s);
     $('shopDialog').showModal();
   }
   const stateName = code => (STATES.find(s => s[0] === code) || [code, code])[1];
@@ -237,7 +299,7 @@
   function paymentLayer() {
     // the public view carries totals by state only: they cover everything and do not follow the staff filters
     const totalsOnly = !data.payments.items, items = totalsOnly ? [] : filtered(data.payments.items);
-    $('paymentScope').textContent = (data.payments.reconciled_as_of ? `Đối chiếu với SAP Export chốt ${dmy(data.payments.reconciled_as_of)}` : 'Chưa chạy đối chiếu.')
+    $('paymentScope').textContent = (data.payments.reconciled_as_of ? `Đối chiếu với dữ liệu SAP chốt ngày ${dmy(data.payments.reconciled_as_of)}` : 'Chưa chạy đối chiếu.')
       + (totalsOnly ? ` ${TOTALS_ONLY} Tổng toàn bộ, không theo bộ lọc.` : '');
     $('paymentStates').innerHTML = STATES.map(([code, label]) => {
       const of = items.filter(i => i.state === code), t = totalsOnly ? (data.payments.totals || []).find(x => x.state === code) : null;
@@ -260,7 +322,7 @@
     $('planPrev').disabled = planPage === 0; $('planNext').disabled = (planPage + 1) * size >= items.length;
   }
   function render() {
-    visible = filtered(shops); totals = sum(visible); grouped = group(visible, 'cskh');
+    visible = filtered(shops); totals = sum(visible); grouped = group(visible.filter(s => s.cbld && s.cskh), 'cskh');  // a Shop without an owner stays in every total; it is never shown as a group
     const rate = percent(totals.result, totals.kpi), ps = percent(totals.ps_collected, totals.ps_debt);
     $('resultMetric').textContent = million(totals.result); $('kpiMetric').textContent = million(totals.kpi);
     $('cashMetric').textContent = million(totals.cash_sap); $('offsetMetric').textContent = million(totals.offset_sap);
@@ -275,7 +337,7 @@
   }
   function header() {
     const a = data.accounting, actual = a.channel === 'ACTUAL';
-    $('channelBar').textContent = actual ? 'ACCOUNTING ACTUAL' : 'TẠM TÍNH · Operational Preview — không phải số kế toán đã chốt';
+    $('channelBar').textContent = actual ? 'SỐ KẾ TOÁN ĐÃ CHỐT' : 'TẠM TÍNH · chưa phải số kế toán đã chốt';
     $('channelBar').classList.toggle('actual', actual);
     $('statusText').textContent = actual ? 'Số kế toán đã chốt' : 'Số liệu tạm tính';
     $('asOf').textContent = dmy(a.data_as_of);
@@ -286,10 +348,9 @@
     const held = a.held_rows ?? rows.filter(s => s.scope === 'IN_SCOPE' && s.quarantined).length;
     const notes = [...(a.meta.notes || []), `Ngày chốt: ${a.meta.data_as_of_basis === 'OWNER_CONFIRMED' ? 'Giám đốc xác nhận' : 'chưa được xác nhận'}.`,
       `${outside} dòng VHM chờ quyết định phạm vi: không nằm trong bất kỳ tổng nào.`, `${held} dòng trong phạm vi đang cách ly (vẫn nằm trong tổng, có gắn nhãn).`];
-    if (a.meta.publication_hold?.length) notes.push('Gói đang bị giữ phát hành: ' + a.meta.publication_hold.map(c => REASONS[c] || c).join('; '));
-    if (!actual && a.meta.not_actual_because?.length) notes.push('Chưa đủ điều kiện Actual: ' + a.meta.not_actual_because.map(c => REASONS[c] || c).join('; ') + '.');
-    $('evidenceList').replaceChildren(...notes.map(n => { const li = document.createElement('li'); li.textContent = n; return li; }));
-    $('technicalEvidence').textContent = JSON.stringify({ snapshot_id: a.snapshot_id, meta: a.meta, generated_utc: data.generated_utc }, null, 2);
+    if (a.meta.publication_hold?.length) notes.push('Số liệu đang được giữ lại chờ xử lý: ' + reasonText(a.meta.publication_hold) + '.');
+    if (!actual && a.meta.not_actual_because?.length) notes.push('Chưa đủ điều kiện là số kế toán đã chốt: ' + reasonText(a.meta.not_actual_because) + '.');
+    $('evidenceList').replaceChildren(...notes.map(n => { const li = document.createElement('li'); li.textContent = plainNote(n); return li; }));
   }
   // The last public view is kept in this browser. An unchanged day costs a few bytes; after a staff entry only the staff
   // layers travel, because an accounting snapshot never changes once published.
@@ -328,7 +389,7 @@
   async function start() {
     const fail = text => { $('loadError').textContent = text; $('loadError').hidden = false; $('channelBar').textContent = 'KHÔNG CÓ DỮ LIỆU'; };
     let problem = null;
-    try { data = await load(); if (data.error) problem = window.NG_MESSAGES[data.error] || data.error; }
+    try { data = await load(); if (data.error) problem = window.ngExplain(data.error); }
     catch { problem = 'Chưa tải được dữ liệu. Vui lòng thử lại.'; }
     if (problem) {
       // too many requests or no connection: show the copy this browser already has, and say so
@@ -337,7 +398,7 @@
       data = kept;
       $('loadError').textContent = problem + ' Đang hiển thị bản đã lưu trên trình duyệt này.'; $('loadError').hidden = false;
     }
-    if (!data.accounting) return fail('Chưa có snapshot kế toán nào được kích hoạt.');
+    if (!data.accounting) return fail('Chưa có số liệu kế toán để hiển thị.');
     data.accounting = { ...data.accounting, shops: window.ngTable(data.accounting.shops) };
     data.plans = { ...data.plans, items: window.ngTable(data.plans.items) };
     // migrated Legacy events keep the owner as "CSKH:<name>" in the store; show and filter by the name
@@ -345,7 +406,7 @@
     // totals and charts cover shops in scope only
     const source = data.accounting.shops.filter(s => s.scope === 'IN_SCOPE');
     hidden = new Set(METRICS.concat('in_term', 'overdue').filter(k => source.length && !source.some(s => k in s)));
-    shops = source.map((s, i) => ({ ...s, row_key: i, cbld: s.cbld || NONE, cskh: s.cskh || NONE,
+    shops = source.map((s, i) => ({ ...s, row_key: i, cbld: s.cbld || '', cskh: s.cskh || '',
       ...Object.fromEntries(METRICS.map(k => [k, s[k] === null || s[k] === undefined ? null : Number(s[k])])) }));
     if (hidden.has('cash_sap')) {
       document.body.classList.add('public-view');
@@ -363,6 +424,7 @@
     document.querySelectorAll('[data-sort]').forEach(b => b.addEventListener('click', () => { sortAsc = sortKey === b.dataset.sort ? !sortAsc : false; sortKey = b.dataset.sort; staffTable(); }));
     document.querySelectorAll('[data-shop-sort]').forEach(b => b.addEventListener('click', () => { shopSortAsc = shopSortKey === b.dataset.shopSort ? !shopSortAsc : false; shopSortKey = b.dataset.shopSort; page = 0; shopTable(); }));
     $('closeDialog').addEventListener('click', () => $('shopDialog').close());
+    $('shopDialog').addEventListener('close', () => { dialogShop = null; });
     $('infoButton').addEventListener('click', () => { $('evidence').open = true; $('evidence').scrollIntoView({ behavior: 'smooth' }); });
     $('newData').addEventListener('click', () => location.reload());
     render();
