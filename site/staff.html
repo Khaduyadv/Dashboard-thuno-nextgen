@@ -9,12 +9,21 @@
 <main>
 <p class="boundary">Số liệu khai báo <b>không</b> phải tiền đã ghi nhận trên SAP. Tên CSKH chỉ là lựa chọn, không phải đăng nhập.
 Trang này chỉ thêm mới; cần sửa hoặc hủy, báo quản trị viên.</p>
-<section class="panel">
+<section class="panel deep" id="deep" hidden aria-live="polite">
+<div class="overline">SHOP CHỌN TỪ DASHBOARD</div><h2 id="deepShop"></h2>
+<dl class="deep-grid"><div><dt>CBLĐ</dt><dd id="deepCbld">—</dd></div><div><dt>CSKH phụ trách</dt><dd id="deepCskh">—</dd></div></dl>
+<p id="deepAsk" class="deep-ask"></p>
+<div class="deep-actions"><button type="button" id="deepYes" hidden>Đúng, tôi là người này</button>
+<button type="button" id="deepNo" class="quiet" hidden>Không phải tôi</button>
+<button type="button" id="deepChange" class="quiet" hidden>Đổi người nhập hoặc Shop</button></div>
+<a id="deepBack" class="back-link" href="index.html" hidden>← Quay lại chi tiết Shop</a>
+</section>
+<section class="panel" id="picker">
 <div class="filter"><label for="cskh">CSKH</label><select id="cskh"><option value="">— chọn —</option></select></div>
 <div class="filter"><label for="shopSearch">Tìm mã Shop</label><input id="shopSearch" autocomplete="off" placeholder="Gõ để lọc danh sách"></div>
 <div class="filter"><label for="shop">Shop</label><select id="shop"><option value="">— chọn CSKH trước —</option></select></div>
 </section>
-<div class="tabs" role="tablist"><button type="button" role="tab" id="tabPay" aria-selected="true" aria-controls="payForm">Khách báo đã thanh toán</button>
+<div id="entry"><div class="tabs" role="tablist"><button type="button" role="tab" id="tabPay" aria-selected="true" aria-controls="payForm">Khách báo đã thanh toán</button>
 <button type="button" role="tab" id="tabPlan" aria-selected="false" aria-controls="planForm">Kế hoạch thu</button></div>
 <form class="panel entry" id="payForm" data-fn="ng_ws_report_payment" data-date="p_reported_date">
 <label>Số tiền khách báo đã thanh toán (đồng)<input name="amount" inputmode="numeric" autocomplete="off" required></label>
@@ -23,6 +32,7 @@ Trang này chỉ thêm mới; cần sửa hoặc hủy, báo quản trị viên.
 <label>Số tiền dự kiến (đồng) — một đợt<input name="amount" inputmode="numeric" autocomplete="off" required></label>
 <label>Ngày dự kiến<input name="date" type="date" required></label><button type="submit">Lưu kế hoạch</button></form>
 <p id="msg" role="status"></p>
+<div id="after" class="panel" hidden><a id="afterBack" class="action-link" href="index.html">← Quay lại chi tiết Shop</a></div></div>
 <div id="dup" class="panel" hidden><p>Đây có phải một giao dịch <b>khác</b> không?</p><button type="button" id="dupYes">Đúng, ghi thêm</button>
 <button type="button" id="dupNo" class="quiet">Không, bỏ qua</button></div>
 </main>

@@ -64,10 +64,78 @@
         if (res.error) return say(explain(res.error));
         say(res.status === 'ALREADY_RECORDED' ? 'Nội dung này đã được ghi nhận trước đó.'
           : (res.flags || []).includes('LATE_REPORT') ? 'Đã ghi nhận. Ngày thanh toán đã cũ nên được gắn cờ để kiểm tra.' : 'Đã ghi nhận.');
-        form.reset(); last = '';
+        form.reset(); last = ''; document.dispatchEvent(new Event('ng-saved'));
       } catch { say('Chưa gửi được. Bấm gửi lại (không bị ghi trùng).'); }
       finally { button.disabled = false; }
     });
   }
-  start();
+  // ---- Opened from the Dashboard (staff.html?shop=…). The address only names the Shop and the Dashboard view to return to;
+  // it grants nothing. Who owns the Shop is read from the server's current assignment (ng_ws_shops), the person confirms
+  // their own name (no login), and every save is checked again by the server (SHOP_NOT_ASSIGNED_TO_SELECTED_CSKH).
+  const params = new URLSearchParams(location.search);
+  const wantShop = (params.get('shop') || '').trim();
+  const fromDashboard = params.get('from') === 'dashboard';
+  const RETURN_KEYS = ['l', 's', 'q', 'k', 'a', 'pg'];
+  function backUrl() {
+    const q = new URLSearchParams();
+    for (const key of RETURN_KEYS) { const v = params.get(key); if (v !== null && v.length <= 80) q.set(key, v); }
+    if (wantShop) q.set('open', wantShop);
+    return 'index.html' + (q.toString() ? '?' + q : '');
+  }
+  let deep = null;  // {cskh, shop} once the person confirmed
+  function showPicker() {
+    $('deep').hidden = true; $('picker').hidden = false; $('entry').hidden = false; $('after').hidden = true; deep = null;
+  }
+  async function dashboardRow(shop) {
+    const find = view => view && view.accounting ? (window.ngTable(view.accounting.shops).find(s => s.shop_id === shop) || null) : null;
+    let row = null;
+    try { row = find(JSON.parse(localStorage.getItem('ng-dashboard-v3'))); } catch { /* nothing kept */ }
+    if (row) return row;
+    try { const view = await window.ngCall('ng_dashboard_view', {}); if (!view.error) row = find(view); } catch { /* the hint is optional */ }
+    return row;
+  }
+  async function findOwner(shop, hint) {
+    const names = [...$('cskh').options].map(o => o.value).filter(Boolean);
+    const order = (hint && names.includes(hint) ? [hint, ...names.filter(n => n !== hint)] : names).slice(0, 20);
+    for (const name of order) {
+      let res = known.get(name);
+      if (!res) { try { res = await window.ngCall('ng_ws_shops', { p_cskh: name }); } catch { return { error: 'UNREACHABLE' }; } }
+      if (res.error) { if (res.error === 'RATE_LIMITED' || res.error === 'WORKSPACE_CLOSED') return { error: res.error }; continue; }
+      known.set(name, res);
+      if (res.shops.some(s => s.shop_id === shop)) return { cskh: name };
+    }
+    return null;
+  }
+  async function openFromDashboard() {
+    if (!wantShop) return;
+    if (fromDashboard) { $('deepBack').href = backUrl(); $('deepBack').hidden = false; $('afterBack').href = backUrl(); }
+    else $('afterBack').hidden = true;
+    if (!/^[\p{L}\p{N} ._\-\/]{1,60}$/u.test(wantShop)) { say('Liên kết Shop không hợp lệ. Hãy chọn CSKH và Shop thủ công.'); return; }
+    $('deep').hidden = false; $('picker').hidden = true; $('entry').hidden = true;
+    $('deepShop').textContent = wantShop; $('deepAsk').textContent = 'Đang kiểm tra phân công hiện hành…';
+    const row = await dashboardRow(wantShop), hint = row && row.cskh ? String(row.cskh).replace(/^CSKH:/, '') : '';
+    const found = await findOwner(wantShop, hint);
+    if (!found || found.error) {
+      showPicker(); $('deep').hidden = false;
+      $('deepCskh').textContent = '—'; $('deepCbld').textContent = '—'; $('deepAsk').textContent = 'Chưa xác định được người phụ trách Shop này.';
+      say(found && found.error ? (found.error === 'UNREACHABLE' ? 'Chưa kết nối được. Vui lòng tải lại trang.' : explain(found.error))
+        : 'Không tìm thấy Shop này trong phân công hiện hành. Hãy chọn CSKH và Shop thủ công.');
+      return;
+    }
+    $('deepCskh').textContent = found.cskh;
+    $('deepCbld').textContent = row && row.cbld && hint === found.cskh ? row.cbld : '—';  // the Dashboard copy may be older than the assignment
+    $('deepAsk').textContent = 'Xác nhận bạn là người nhập cho Shop này:';
+    $('deepYes').textContent = 'Đúng, tôi là ' + found.cskh;
+    $('deepYes').hidden = false; $('deepNo').hidden = false; $('deepChange').hidden = true;
+    $('deepYes').onclick = () => {
+      deep = { cskh: found.cskh, shop: wantShop };
+      $('cskh').value = found.cskh; shops = known.get(found.cskh).shops; $('shopSearch').value = ''; drawShops(); $('shop').value = wantShop;
+      $('deepAsk').textContent = 'Người nhập: ' + found.cskh;
+      $('deepYes').hidden = true; $('deepNo').hidden = true; $('deepChange').hidden = false; $('entry').hidden = false; say('');
+    };
+    $('deepNo').onclick = () => { showPicker(); $('cskh').value = ''; shops = []; drawShops(); say(''); };
+    $('deepChange').onclick = $('deepNo').onclick;
+  }
+  document.addEventListener('ng-saved', () => { if (deep && fromDashboard) { $('after').hidden = false; $('after').scrollIntoView({ block: 'nearest' }); } });
+  start().then(openFromDashboard);
 })();

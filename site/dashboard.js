@@ -193,13 +193,41 @@
     $('paginationInfo').textContent = rows.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, rows.length)} / ${rows.length}` : '0 Shop';
     $('prevPage').disabled = page === 0; $('nextPage').disabled = (page + 1) * pageSize >= rows.length;
   }
+  // Link to the staff entry page for this Shop. Only the Shop code and the current view travel in the address; who may
+  // enter for the Shop is decided by the server when the entry is saved, never by this address.
+  function staffLink(s) {
+    if (s.cskh === NONE) return '<p class="muted action-hint">Shop chưa có CSKH phụ trách nên chưa nhập được từ đây.</p>';
+    const q = new URLSearchParams({ shop: s.shop_id, from: 'dashboard' });
+    const leader = $('leaderFilter').value, staff = $('staffFilter').value, term = $('shopSearch').value.trim();
+    if (leader) q.set('l', leader);
+    if (staff) q.set('s', staff);
+    if (term) q.set('q', term);
+    if (shopSortKey !== 'kpi' || shopSortAsc) { q.set('k', shopSortKey); if (shopSortAsc) q.set('a', '1'); }
+    if (page) q.set('pg', String(page));
+    return `<a class="action-link" id="staffInputLink" href="staff.html?${esc(q.toString())}">Nhập kế hoạch / Thanh toán</a>`;
+  }
+  // Coming back from the entry page: same filters, same page, and the same Shop open.
+  function restoreView() {
+    const q = new URLSearchParams(location.search);
+    if (![...q.keys()].length) return;
+    const leader = q.get('l'), staff = q.get('s'), sortKey = q.get('k'), pageNo = Number(q.get('pg') || 0), open = q.get('open');
+    if (leader && unique(shops.map(s => s.cbld)).includes(leader)) { $('leaderFilter').value = leader; staffOptions(); }
+    if (staff && [...$('staffFilter').options].some(o => o.value === staff)) $('staffFilter').value = staff;
+    $('shopSearch').value = (q.get('q') || '').slice(0, 60);
+    if (sortKey && [...document.querySelectorAll('[data-shop-sort]')].some(b => b.dataset.shopSort === sortKey)) { shopSortKey = sortKey; shopSortAsc = q.get('a') === '1'; }
+    page = Number.isInteger(pageNo) && pageNo > 0 && pageNo < 1000 ? pageNo : 0;
+    render();
+    const row = open && (visible.find(s => s.shop_id === open) || shops.find(s => s.shop_id === open));
+    if (row) showShop(row);
+    history.replaceState(null, '', location.pathname);  // a reload does not reopen the Shop
+  }
   function showShop(s) {
     $('dialogTitle').textContent = s.shop_id;
     const cells = [['kpi', 'KPI tháng'], ['result', 'Thu tính KPI (gồm bù trừ)'], ['ps_debt', 'Nợ phát sinh'], ['ps_collected', 'Thu nợ phát sinh'],
       ['cash_sap', 'Tiền thực thu SAP'], ['offset_sap', 'Bù trừ SAP'], ['remaining', 'Còn phải thu KPI'], ['in_term', 'Dư nợ SAP trong hạn *'], ['overdue', 'Dư nợ SAP quá hạn *']]
       .filter(([k]) => !hidden.has(k)).map(([k, label]) => [label, s[k]]);
     const pays = (data.payments.items || []).filter(p => p.shop_id === s.shop_id), plans = data.plans.items.filter(p => p.shop_id === s.shop_id);
-    $('dialogBody').innerHTML = `<p>${esc(s.cbld)} · ${esc(s.cskh)}${s.quarantined ? ' · <b>đang cách ly</b>' : ''}</p><h3>Số liệu SAP/MD</h3><div class="dialog-grid">${cells.map(([l, v]) => `<div>${l}<strong>${number(v)}</strong></div>`).join('')}</div>${hidden.has('overdue') ? '' : '<p class="dialog-note">* Dư nợ theo sheet tuổi nợ có sẵn trong MD, không được làm mới trong chu kỳ này.</p>'}`
+    $('dialogBody').innerHTML = `<p>${esc(s.cbld)} · ${esc(s.cskh)}${s.quarantined ? ' · <b>đang cách ly</b>' : ''}</p>${staffLink(s)}<h3>Số liệu SAP/MD</h3><div class="dialog-grid">${cells.map(([l, v]) => `<div>${l}<strong>${number(v)}</strong></div>`).join('')}</div>${hidden.has('overdue') ? '' : '<p class="dialog-note">* Dư nợ theo sheet tuổi nợ có sẵn trong MD, không được làm mới trong chu kỳ này.</p>'}`
       + `<h3>Khách báo đã thanh toán (theo mã Shop)</h3>${!data.payments.items ? `<p class="muted">${TOTALS_ONLY}</p>` : pays.length ? '<ul>' + pays.map(p => `<li>${dmy(p.reported_date)} · ${number(p.amount)} · ${esc(stateName(p.state))}</li>`).join('') + '</ul>' : '<p class="muted">Chưa có khai báo.</p>'}`
       + `<h3>Kế hoạch thu (theo mã Shop)</h3>${plans.length ? '<ul>' + plans.map(p => `<li>${dmy(p.expected_date)} · ${number(p.amount)}</li>`).join('') + '</ul>' : '<p class="muted">Chưa có kế hoạch.</p>'}`;
     $('shopDialog').showModal();
@@ -338,6 +366,7 @@
     $('infoButton').addEventListener('click', () => { $('evidence').open = true; $('evidence').scrollIntoView({ behavior: 'smooth' }); });
     $('newData').addEventListener('click', () => location.reload());
     render();
+    restoreView();
     if (data.version) watch(data.version);
     let timer; window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { dailyChart(); psChart(); }, 100); });
   }
