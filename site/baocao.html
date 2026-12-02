@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Công nợ Ocean City · Kế hoạch thu nợ tháng</title><link rel="stylesheet" href="app.css?v=cp019"><link rel="stylesheet" href="nextgen.css?v=cp020"></head>
+<body class="report-page">
+<div class="preview-bar" id="channelBar">ĐANG TẢI</div>
+<header class="mast"><div><div class="overline">OCEAN CITY</div><h1>Kế hoạch thu nợ tháng</h1></div><div class="header-right"><span class="status"><i></i><span id="statusText">—</span></span><a class="quiet back-link" href="index.html">← Về Dashboard</a></div></header>
+<main>
+<p id="loadError" class="boundary" role="alert" hidden></p>
+<div id="content" hidden>
+<section class="toolbar" aria-label="Bộ lọc báo cáo"><div class="filter"><label for="monthSel">Tháng báo cáo</label><select id="monthSel"></select></div><div class="filter"><label for="leaderFilter">CBLĐ</label><select id="leaderFilter"></select></div><div class="filter"><label for="staffFilter">CSKH</label><select id="staffFilter"></select></div><button id="resetButton" class="quiet" type="button">Đặt lại</button><button id="exportBtn" class="action-link export-btn" type="button">Xuất Excel</button></section>
+<p class="boundary" id="sapNote"></p>
+<section class="metric-grid" aria-label="Tổng hợp kế hoạch thu">
+<article class="metric highlight"><span>Tổng kế hoạch thu</span><strong id="mPlan"></strong><small id="mPlanSub">Triệu đồng</small></article>
+<article class="metric"><span>Bao phủ KPI</span><strong id="mCover"></strong><div class="progress-track"><i id="mCoverBar"></i></div><small id="mCoverSub"></small></article>
+<article class="metric"><span>Shop đã lập kế hoạch</span><strong id="mShops"></strong><small id="mShopsSub"></small></article>
+<article class="metric"><span>Tiến độ thực hiện</span><strong id="mProgress"></strong><div class="progress-track"><i id="mProgressBar"></i></div><small id="mProgressSub"></small></article>
+<article class="metric"><span>Kế hoạch đến hạn</span><strong id="mDue"></strong><small id="mDueSub"></small></article>
+<article class="metric"><span>Số đợt thu</span><strong id="mItems"></strong><small id="mItemsSub"></small></article>
+</section>
+<section class="panel staff-panel"><div class="section-heading"><div><h2>Theo tuần</h2><p>Ngày dự kiến thu · tuần chia theo ngày 1–7, 8–14, 15–21, 22–28, 29 đến hết tháng</p></div></div><div class="scroll"><table class="staff-table"><thead><tr><th>Tuần</th><th>Số đợt</th><th>Số Shop</th><th>Kế hoạch</th><th>Đến hạn</th></tr></thead><tbody id="weekRows"></tbody></table></div></section>
+<section class="panel staff-panel"><div class="section-heading"><div><h2>Theo ngày dự kiến thu</h2><p>Kế hoạch và lũy kế trong tháng</p></div></div><div class="scroll"><table class="staff-table"><thead><tr><th>Ngày</th><th>Số đợt</th><th>Số Shop</th><th>Kế hoạch</th><th>Lũy kế</th><th>Tình trạng</th></tr></thead><tbody id="dayRows"></tbody></table></div></section>
+<section class="panel staff-panel"><div class="section-heading"><div><h2>Theo CBLĐ</h2></div></div><div class="scroll"><table class="staff-table"><thead><tr><th>CBLĐ</th><th>Shop đã / chưa lập</th><th>Kế hoạch</th><th>KPI tháng</th><th>Bao phủ KPI</th><th>Tiến độ</th></tr></thead><tbody id="leadRows"></tbody></table></div></section>
+<section class="panel staff-panel"><div class="section-heading"><div><h2>Theo CSKH</h2></div></div><div class="scroll"><table class="staff-table"><thead><tr><th>CSKH</th><th>CBLĐ</th><th>Shop đã / chưa lập</th><th>Kế hoạch</th><th>KPI tháng</th><th>Bao phủ KPI</th><th>Tiến độ</th></tr></thead><tbody id="staffRows"></tbody></table></div></section>
+<section class="panel staff-panel" id="shopPanel"><div class="section-heading"><div><h2>Theo dõi kế hoạch và thực hiện theo Shop</h2><p id="shopScope"></p></div><label class="search"><span class="sr-only">Tìm mã Shop</span><input id="shopSearch" placeholder="Tìm mã Shop…" autocomplete="off"></label></div><div class="scroll"><table class="staff-table"><thead><tr><th>Shop</th><th>CBLĐ / CSKH</th><th>Số đợt</th><th>Kế hoạch</th><th>Thu tính KPI (SAP)</th><th>Tiến độ</th><th>Tình trạng</th></tr></thead><tbody id="shopRows"></tbody></table></div><div class="pagination"><span id="shopInfo"></span><div><button id="shopPrev" class="quiet" type="button">← Trước</button><button id="shopNext" class="quiet" type="button">Sau →</button></div></div></section>
+<section class="panel staff-panel"><div class="section-heading"><div><h2>Chi tiết từng đợt thu</h2><p id="itemScope"></p></div></div><div class="scroll"><table class="staff-table"><thead><tr><th>Ngày dự kiến</th><th>Shop</th><th>Đợt</th><th>CSKH</th><th>Số tiền dự kiến</th><th>Ghi chú</th></tr></thead><tbody id="itemRows"></tbody></table></div><div class="pagination"><span id="itemInfo"></span><div><button id="itemPrev" class="quiet" type="button">← Trước</button><button id="itemNext" class="quiet" type="button">Sau →</button></div></div></section>
+<h2 class="layer-title">Khách báo đã thanh toán (CSKH khai báo)</h2>
+<p class="boundary">Tách riêng — <b>không</b> cộng vào thực thu SAP và không cộng vào kế hoạch.</p>
+<section class="panel staff-panel"><p id="payScope" class="muted"></p><div class="scroll"><table class="staff-table"><thead><tr><th>Đối chiếu</th><th>Số khoản</th><th>Số tiền khai báo</th><th>Đã xác nhận với SAP</th></tr></thead><tbody id="payRows"></tbody></table></div></section>
+<details class="panel evidence"><summary>Cách tính <span>Bấm để xem</span></summary><div class="evidence-body"><ul id="notesList"></ul></div></details>
+</div>
+<footer>Ocean City · Công nợ</footer>
+</main>
+<script src="config.js?v=cp019"></script><script src="api.js?v=cp019"></script><script src="xlsx.js?v=cp020"></script><script src="planreport.js?v=cp020"></script><script src="baocao.js?v=cp020"></script>
+</body></html>

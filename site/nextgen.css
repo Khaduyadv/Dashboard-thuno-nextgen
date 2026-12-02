@@ -50,3 +50,10 @@
 .src-note{font-size:.82rem;margin:0 0 .3rem}.plain-list{padding-left:1.1rem;margin:.2rem 0}
 #shopDialog{max-width:min(46rem,calc(100vw - 1rem))}
 @media(max-width:760px){#shopDialog{width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem)}}
+
+/* CP-020 · monthly plan report */
+.back-link{text-decoration:none;font-size:12px;padding:6px 10px;border:1px solid #cfdcd6;border-radius:8px;color:inherit}
+.export-btn{background:#087f73;border:1px solid #087f73;color:#fff;font-weight:700;padding:.5rem 1rem;border-radius:8px;cursor:pointer;height:36px}
+tr.total td{background:#f4f8f6}
+@media(max-width:760px){.export-btn{grid-column:1/-1;width:100%}}
+@media(max-width:760px){.report-page .staff-table td:before{display:block!important}.report-page .staff-table td:first-child{font-weight:700}}
