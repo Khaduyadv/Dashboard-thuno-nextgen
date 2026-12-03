@@ -28,18 +28,17 @@
   const FLAGS = { LATE_REPORT: 'khai báo muộn', REPEAT_CONFIRMED: 'ghi thêm dù trùng', LATE_SAME_AMOUNT_ON_SHOP: 'muộn, cùng số tiền', POSSIBLE_REPEAT: 'có thể trùng' };
   const pageSize = window.matchMedia('(max-width:760px)').matches ? 10 : 25;
   let actionQueue = null, hidden = new Set();  // metrics this view does not carry (the public view follows the V2 field set)
-  let breakdown = null;  // collection breakdown from the Accountant's MD results; present for signed-in viewers only
+  let breakdown = null;  // collection breakdown from the Accountant's MD results (public since the 03/12/2026 Owner decision); null when the snapshot has none or it does not reconcile
   let data, shops = [], visible = [], grouped = [], totals = {}, page = 0, planPage = 0, sortKey = 'result', sortAsc = false, shopSortKey = 'kpi', shopSortAsc = false;
 
   // Collection breakdown (read-only view of what the MD already computed): cash / offset / undetermined for each debt class
   const CB_CLASSES = [['ps', 'Nợ phát sinh'], ['old', 'Nợ cũ'], ['dv', 'Nợ dềnh']];
+  const CB_FIELDS = CB_CLASSES.flatMap(([c]) => ['cash', 'offset', 'undet'].map(k => c + '_' + k)).concat('net_negative_adj', 'over_kpi');
   function breakdownOf(rows) {
-    const fields = breakdown.fields, sums = Object.fromEntries(fields.map(f => [f, 0])); let undetermined = 0;
+    const sums = Object.fromEntries(CB_FIELDS.map(f => [f, 0])); let undetermined = 0;
     rows.forEach(s => {
-      const v = breakdown.rows[s.row_id];
-      if (!v) return;
-      fields.forEach((f, i) => { sums[f] += v[i]; });
-      if (CB_CLASSES.some(([c]) => v[fields.indexOf(c + '_undet')] > 0)) undetermined++;
+      CB_FIELDS.forEach(f => { sums[f] += Number(s[f]) || 0; });
+      if (CB_CLASSES.some(([c]) => Number(s[c + '_undet']) > 0)) undetermined++;
     });
     return { ...sums, undetermined };
   }
@@ -62,9 +61,8 @@
       + ` Chưa xác định kênh: ${number(b.undetermined)} Shop. Tiền và cấn trừ SAP ở trên là tổng thực nhận, gồm cả Shop chưa xác định kênh, Shop có cấn trừ âm và phần điều chỉnh, nên không bằng các cột kênh trong bảng.</p>`;
   }
   function shopBreakdown(s) {
-    const v = breakdown && breakdown.rows[s.row_id];
     if (!breakdown) return '';
-    const b = Object.fromEntries(breakdown.fields.map((f, i) => [f, v ? v[i] : 0]));
+    const b = Object.fromEntries(CB_FIELDS.map(f => [f, Number(s[f]) || 0]));
     return `<h3 class="src-head"><span class="src-tag sap">SAP</span> Phân loại Thu tính KPI theo kênh</h3>` + breakdownTable(b)
       + (b.net_negative_adj ? `<p class="dialog-note">Điều chỉnh ròng âm: ${number(b.net_negative_adj)} đ (MD không tính số ròng âm vào tổng thu).</p>` : '');
   }
@@ -394,7 +392,7 @@
   }
   // The last public view is kept in this browser. An unchanged day costs a few bytes; after a staff entry only the staff
   // layers travel, because an accounting snapshot never changes once published.
-  const KEY = 'ng-dashboard-v3';
+  const KEY = 'ng-dashboard-v4';  // v4: the public view now carries cash, offset and the breakdown; a view kept under v3 lacks them
   const readKept = () => { try { const k = JSON.parse(localStorage.getItem(KEY)); return k?.version && k.accounting ? k : null; } catch { return null; } };
   const keep = res => { try { localStorage.setItem(KEY, JSON.stringify(res)); } catch { /* storage unavailable: load in full next time */ } };
   const forget = () => { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } };
@@ -449,7 +447,7 @@
     shops = source.map((s, i) => ({ ...s, row_key: i, cbld: s.cbld || '', cskh: s.cskh || '',
       ...Object.fromEntries(METRICS.map(k => [k, s[k] === null || s[k] === undefined ? null : Number(s[k])])) }));
     const cb = data.accounting.meta && data.accounting.meta.collection_breakdown;
-    breakdown = cb && cb.version && Object.values(cb.checks || {}).length && Object.values(cb.checks).every(Boolean) ? cb : null;  // unreconciled: not shown
+    breakdown = cb && cb.version && source.length && CB_FIELDS.every(f => f in source[0]) && Object.values(cb.checks || {}).length && Object.values(cb.checks).every(Boolean) ? cb : null;  // unreconciled or absent: not shown
     if (hidden.has('cash_sap')) {
       document.body.classList.add('public-view');
       ['cashMetric', 'offsetMetric'].forEach(id => { $(id).closest('article').hidden = true; });
